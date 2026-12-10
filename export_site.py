@@ -104,7 +104,7 @@ def _lock_upcoming_cba_parlays(games_out: List[Dict[str, Any]]) -> None:
                 }
             )
 
-        sp_pool = [x for x in cands if x["sp_label"] and x["sp_odd"] and x["sp_edge"] >= 2.0]
+        sp_pool = [x for x in cands if x["sp_label"] and x["sp_odd"] and x["c"].get("is_spread_play")]
         sp_pool.sort(key=lambda x: x["sp_edge"], reverse=True)
         if len(sp_pool) >= 2:
             legs = sp_pool[:2]
@@ -429,8 +429,8 @@ CBA_HTML = r"""<!DOCTYPE html>
 
     <div id="sec-games" class="sec active">
       <div class="box" style="padding:8px 11px;font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6;">
-        <div><strong style="color:#e2e8f0;">📖 一眼看懂（CBA v1.5 · 40分钟赛制独立校准）：</strong><span style="color:#4ade80;font-weight:700;">🟢绿灯</span>=与 Kambi 盘口共识且走势平稳 ｜ <span style="color:#fbbf24;font-weight:700;">🟡黄灯</span>=待开盘或轻度分歧 ｜ <span style="color:#f87171;font-weight:700;">🔴红灯</span>=跳盘异动/看法打架(严防外援变阵，建议跳过)</div>
-        <div><strong style="color:#fde047;">🟨 金黄亮框 = 核心主推位：</strong>优先看 <strong style="color:#7dd3fc;">① 💎让分精选</strong>（锚定后差≥2.0分）与 <strong style="color:#fb923c;">② 🔥大小分精选</strong>（差≥2.5分）；<strong style="color:#f87171;">独赢 &lt; 1.35 蚊子肉严禁单买</strong>。另：CBA 联盟无官方伤病单，已启用临场跳盘熔断 + GPT 外援风控。</div>
+        <div><strong style="color:#e2e8f0;">📖 一眼看懂（CBA v1.6 去偏校准·40分钟赛制）：</strong><span style="color:#4ade80;font-weight:700;">🟢绿灯</span>=与 Kambi 盘口共识且走势平稳 ｜ <span style="color:#fbbf24;font-weight:700;">🟡黄灯</span>=待开盘或轻度分歧 ｜ <span style="color:#f87171;font-weight:700;">🔴红灯</span>=跳盘异动/看法打架(严防外援变阵，建议跳过)</div>
+        <div><strong style="color:#fde047;">🟨 金黄亮框 = 核心主推位：</strong>优先看 <strong style="color:#7dd3fc;">① 💎让分精选</strong>（同向≥2.0分/反向受让≥2.6分，禁≥15分深盘受让）与 <strong style="color:#fb923c;">② 🔥大小分精选</strong>（≥2.5分）；<strong style="color:#f87171;">独赢 &lt; 1.35 蚊子肉严禁单买</strong>。另：CBA 联盟无官方伤病单，已启用临场跳盘熔断 + GPT 外援风控。</div>
       </div>
       <div class="bar" id="filterBar">
         <button class="chip active" data-st="SCHEDULED" onclick="setStatus('SCHEDULED', this)">即将开赛</button>
@@ -568,8 +568,8 @@ CBA_HTML = r"""<!DOCTYPE html>
       });
 
       const bankers = cands.filter(x => x.light === 'GREEN' && x.sc >= 68 && x.mAbs >= 4.5 && x.mlOdd >= 1.35 && x.mlOdd <= 1.80).sort((a,b) => b.sc - a.sc);
-      const spElites = cands.filter(x => x.spLbl && x.spOdd && x.spEdge >= 2.0).sort((a,b) => b.spEdge - a.spEdge);
-      const ouElites = cands.filter(x => x.ouLbl && x.ouOdd && x.ouEdge >= 2.5).sort((a,b) => b.ouEdge - a.ouEdge);
+      const spElites = cands.filter(x => x.spLbl && x.spOdd && x.c.is_spread_play).sort((a,b) => b.spEdge - a.spEdge);
+      const ouElites = cands.filter(x => x.ouLbl && x.ouOdd && x.c.is_total_play).sort((a,b) => b.ouEdge - a.ouEdge);
 
       const cards = [];
       if (spElites.length >= 2) {
@@ -733,15 +733,28 @@ CBA_HTML = r"""<!DOCTYPE html>
       const rs = (DATA.reviews && DATA.reviews.summary) || {};
       const items = (DATA.reviews && DATA.reviews.items) || [];
       const au = rs.audit_summary;
+      const btBeta = rs.beta_summary;
+      const se = rs.spread_elite;
+      const oe = rs.total_elite;
+      const nr = rs.non_red_summary;
       const auditBanner = `
         <div class="box" style="border-color:rgba(34,197,94,.45);background:linear-gradient(135deg,rgba(34,197,94,.08),rgba(20,27,41,.95));padding:10px 12px;font-size:12px;">
-          <div><strong style="color:#4ade80;">🔒 CBA 公开实盘公证期（${rs.audit_start_date || DATA.audit_start_date} ~ ${rs.audit_end_date || DATA.audit_end_date} · ${DATA.model_version || 'cba-v1.5'} 参数封冻 14 天）：</strong>${au ? `已公证 <strong>${au.total}</strong> 场（锁盘 ${au.locked_count}/${au.total}）· 让分 ${au.spread_total?`${au.spread_hits}/${au.spread_total}(${(au.spread_acc*100).toFixed(1)}%)`:'-'} · 大小 ${au.total_ou_count?`${au.total_ou_hits}/${au.total_ou_count}(${(au.total_ou_acc*100).toFixed(1)}%)`:'-'} · 独赢 ${au.ml_hits}/${au.total}(${(au.ml_acc*100).toFixed(1)}%)` : '<span style="color:#fde047;">今晚 19:35 首战启跑，22:30 完场后自动核对四维战绩明牌上墙！</span>'}</div>
+          <div><strong style="color:#4ade80;">🔒 CBA 公开实盘公证期（${rs.audit_start_date || DATA.audit_start_date} ~ ${rs.audit_end_date || DATA.audit_end_date} · ${DATA.model_version || 'cba-v1.6'} 参数封冻 14 天）：</strong>${au ? `已公证 <strong>${au.total}</strong> 场（锁盘 ${au.locked_count}/${au.total}）· 让分 ${au.spread_total?`${au.spread_hits}/${au.spread_total}(${(au.spread_acc*100).toFixed(1)}%)`:'-'} · 大小 ${au.total_ou_count?`${au.total_ou_hits}/${au.total_ou_count}(${(au.total_ou_acc*100).toFixed(1)}%)`:'-'} · 独赢 ${au.ml_hits}/${au.total}(${(au.ml_acc*100).toFixed(1)}%)` : '<span style="color:#fde047;">将于明日 2026-12-11 正式启跑 v1.6 公证计数，期间严禁改动任何模型参数！</span>'}</div>
+          ${btBeta ? `<div style="margin-top:4px;color:var(--muted);">🧪 内测调优期（12-07 ~ 12-10 历史明牌保留）：共 ${btBeta.total} 场 · 独赢 ${btBeta.ml_hits}/${btBeta.total}(${(btBeta.ml_acc*100).toFixed(1)}%)${btBeta.ml_profit!=null?` ${btBeta.ml_profit>=0?'+':''}${btBeta.ml_profit}元`:''} · 让分 ${btBeta.spread_total?`${btBeta.spread_hits}/${btBeta.spread_total}(${(btBeta.spread_acc*100).toFixed(1)}%)`:'-'}${btBeta.spread_profit!=null?` ${btBeta.spread_profit>=0?'+':''}${btBeta.spread_profit}元`:''} · 大小 ${btBeta.total_ou_count?`${btBeta.total_ou_hits}/${btBeta.total_ou_count}(${(btBeta.total_ou_acc*100).toFixed(1)}%)`:'-'}</div>` : ''}
         </div>`;
 
       if (!items.length) {
-        wrap.innerHTML = auditBanner + `<div class="box"><div style="color:var(--muted);font-size:13px;">首日 CBA 赛程已完成建仓与 Kambi 抓盘，待今晚 19:35/20:00 比赛完场后，云端将于 <strong>22:23 / 23:23</strong> 自动结算独赢 / 让分 / 大小分 / 胜分差四维战绩！</div></div>`;
+        wrap.innerHTML = auditBanner + `<div class="box"><div style="color:var(--muted);font-size:13px;">首日 CBA 赛程已完成建仓与 Kambi 抓盘，待比赛完场后自动结算四维战绩！</div></div>`;
         return;
       }
+
+      const eliteBar = (se || oe || nr) ? `
+        <div class="pill-row" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+          <span style="font-size:11px;color:#fde047;font-weight:700;">🎯 可执行跟单专项账本（剔除🔴红灯跳过局）：</span>
+          ${se ? `<span class="badge ${(se.profit||0)>=0?'b-green':'b-red'}">💎 让分精选 ${se.hits}/${se.total} (${(se.acc*100).toFixed(1)}%)${se.profit!=null?` · ${se.profit>=0?'+':''}${se.profit}元 (ROI ${se.roi>=0?'+':''}${se.roi}%)`:''}</span>` : ''}
+          ${oe ? `<span class="badge ${(oe.profit||0)>=0?'b-green':'b-red'}">🔥 大小精选 ${oe.hits}/${oe.total} (${(oe.acc*100).toFixed(1)}%)${oe.profit!=null?` · ${oe.profit>=0?'+':''}${oe.profit}元 (ROI ${oe.roi>=0?'+':''}${oe.roi}%)`:''}</span>` : ''}
+          ${nr ? `<span class="badge b-muted">🛡️ 非红灯全场(${nr.total}场)：独赢 ${nr.ml_hits}/${nr.total}(${(nr.ml_acc*100).toFixed(0)}%) · 让分 ${nr.spread_total?`${nr.spread_hits}/${nr.spread_total}(${(nr.spread_acc*100).toFixed(0)}%)`:'-'}${nr.spread_profit!=null?` ${nr.spread_profit>=0?'+':''}${nr.spread_profit}元`:''}</span>` : ''}
+        </div>` : '';
 
       const prDays = (rs.parlay_review && rs.parlay_review.by_day) || {};
       const prHtml = Object.keys(prDays).length ? `
@@ -760,7 +773,7 @@ CBA_HTML = r"""<!DOCTYPE html>
       wrap.innerHTML = `
         ${auditBanner}
         <div class="box">
-          <h4>🏆 CBA 四维实盘战绩汇总（共 ${rs.total} 场 · 已锁盘 ${rs.locked_count||0}/${rs.total} 场）</h4>
+          <h4>🏆 CBA 全历史四维实盘战绩汇总（共 ${rs.total} 场 · 已锁盘 ${rs.locked_count||0}/${rs.total} 场）</h4>
           <div class="pill-row">
             <span class="badge b-gold">💎 让分(ATS) ${rs.spread_total?`${rs.spread_hits}/${rs.spread_total} (${(rs.spread_acc*100).toFixed(1)}%)`:'-'}</span>
             ${rs.spread_profit!=null?`<span class="badge ${rs.spread_profit>=0?'b-green':'b-red'}">让分均注100元 ${rs.spread_profit>=0?'+':''}${rs.spread_profit}元 (ROI ${rs.spread_roi>=0?'+':''}${rs.spread_roi}%)</span>`:''}
@@ -770,6 +783,7 @@ CBA_HTML = r"""<!DOCTYPE html>
             ${rs.ml_profit!=null?`<span class="badge ${rs.ml_profit>=0?'b-green':'b-red'}">独赢均注100元 ${rs.ml_profit>=0?'+':''}${rs.ml_profit}元 (ROI ${rs.ml_roi>=0?'+':''}${rs.ml_roi}%)</span>`:''}
             <span class="badge b-muted">前2胜分差 ${rs.band_top2_hits}/${rs.total} (${(rs.band_top2_acc*100).toFixed(1)}%)</span>
           </div>
+          ${eliteBar}
         </div>
         ${prHtml}
         ${items.map(r => {

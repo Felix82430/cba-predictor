@@ -27,6 +27,7 @@ class CBARidgeModel:
         self.is_fitted = False
         self.base_pts: float = 90.0
         self.home_adv: float = 3.0
+        self.recent_total_drift: float = 0.0
         self.off_rating: Dict[str, float] = {}
         self.def_rating: Dict[str, float] = {}
         self.teams: List[str] = []
@@ -100,6 +101,12 @@ class CBARidgeModel:
         self.teams = teams
         self.off_rating = {t: round(float(off_raw[i] - off_mean), 3) for i, t in enumerate(teams)}
         self.def_rating = {t: round(float(def_raw[i] - def_mean), 3) for i, t in enumerate(teams)}
+        rec14 = data[data["Date"] >= (ref - pd.Timedelta(days=14))]
+        if len(rec14) >= 12:
+            rec14_tot = float((rec14["HomeScore"] + rec14["AwayScore"]).mean())
+            self.recent_total_drift = round(float(np.clip(rec14_tot - 2.0 * self.base_pts, -4.0, 4.0)), 2)
+        else:
+            self.recent_total_drift = 0.0
         self.is_fitted = True
         return self
 

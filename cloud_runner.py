@@ -96,9 +96,9 @@ def run_daily_brief(slot_tag: str, label: str, force: bool = False) -> Dict[str,
 
 def run_prematch_lock(force: bool = False) -> Dict[str, Any]:
     """
-    CBA v1.5 赛前 3.25h 终审锁单引擎（覆盖 19:35 / 20:00 开球）：
-    - 距开球 75~195 分钟：有 Kambi 盘口即提前锁单
-    - 距开球 2~75 分钟：强制兜底锁单，力争 95%+ 锁单率
+    CBA v1.6 赛前终审锁单引擎（抗 GitHub Actions 队列丢单，窗口放宽至开球前 5 小时）：
+    - 距开球 90~300 分钟：有 Kambi 盘口即提前锁单
+    - 距开球 2~90 分钟：强制兜底锁单，力争 95%+ 锁单率
     """
     sync_res = sync_cba(days_back=2, days_ahead=4)
     now_utc = datetime.now(timezone.utc)
@@ -112,9 +112,9 @@ def run_prematch_lock(force: bool = False) -> Dict[str, Any]:
         try:
             kdt = datetime.fromisoformat(r["kickoff_utc"].replace("Z", "+00:00"))
             mins = (kdt - now_utc).total_seconds() / 60.0
-            if not (2.0 <= mins <= 195.0):
+            if not (2.0 <= mins <= 300.0):
                 continue
-            if mins > 75.0:
+            if mins > 90.0:
                 oh = get_odds_history(r["game_id"], before_utc=r.get("kickoff_utc"))
                 last_od = oh[-1] if oh else {}
                 has_line = bool(last_od.get("spread_home") is not None or last_od.get("home_ml") is not None)
@@ -124,7 +124,7 @@ def run_prematch_lock(force: bool = False) -> Dict[str, Any]:
         except Exception:
             continue
     if not due:
-        return {"ok": True, "count": 0, "sync": sync_res, "note": "当前无处于赛前3小时锁单窗口的 CBA 比赛"}
+        return {"ok": True, "count": 0, "sync": sync_res, "note": "当前无处于赛前5小时锁单窗口的 CBA 比赛"}
 
     CBA_CACHE.ensure_loaded()
     bundle = []
