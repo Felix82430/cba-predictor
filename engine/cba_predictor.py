@@ -117,15 +117,16 @@ def apply_market_anchor(
     odds_info: Dict[str, Any],
     settings: Dict[str, Any],
 ) -> tuple[float, float, Dict[str, Any]]:
-    """v1.6 市场盘口分级贝叶斯锚定 + 垃圾时间总分折减（适配 CBA 40分钟赛制总分区间 136~226）"""
+    """v1.7 强市场盘口分级贝叶斯锚定（适配 CBA 40分钟赛制总分区间 136~226）"""
     raw_margin = round(base_margin + total_delta, 2)
     raw_total = round(max(136.0, min(226.0, base_total + total_pace_adj)), 2)
 
-    base_wm = float(settings.get("market_anchor_margin_weight", 0.55))
-    deep_wm = float(settings.get("deep_spread_anchor_weight", 0.72))
-    ultra_wm = float(settings.get("ultra_deep_spread_anchor_weight", 0.82))
-    w_t = float(settings.get("market_anchor_total_weight", 0.55))
-    d_scale = float(settings.get("market_anchor_delta_scale", 0.65))
+    base_wm = float(settings.get("market_anchor_margin_weight", 0.72))
+    deep_wm = float(settings.get("deep_spread_anchor_weight", 0.78))
+    ultra_wm = float(settings.get("ultra_deep_spread_anchor_weight", 0.85))
+    w_t = float(settings.get("market_anchor_total_weight", 0.75))
+    d_scale = float(settings.get("market_anchor_delta_scale", 0.45))
+    use_blowout = bool(settings.get("blowout_total_adj_enabled", False))
 
     def _soft_cap(dev: float, threshold: float, tail_slope: float = 0.35) -> float:
         if abs(dev) <= threshold:
@@ -148,8 +149,12 @@ def apply_market_anchor(
     if abs(final_margin) < 0.05:
         final_margin = 0.0
 
-    # 大比分分差 (>=14 分) 末节垃圾时间折减（最多 -1.8 分）
-    blowout_total_adj = round(-min(1.8, max(0.0, (abs(final_margin) - 14.0) * 0.25)), 2)
+    # v1.7 默认关闭垃圾时间额外负下拉
+    blowout_total_adj = (
+        round(-min(1.8, max(0.0, (abs(final_margin) - 14.0) * 0.25)), 2)
+        if use_blowout
+        else 0.0
+    )
 
     mkt_total = None
     applied_total = False
@@ -320,9 +325,12 @@ def compute_cba_confidence(pred: Dict[str, Any], rec_ml_odds: Optional[float] = 
         else:
             inj_obj = {}
 
+    _cfg = load_settings()
+    base_sp_min = float(_cfg.get("spread_min_edge", 2.5))
+    total_min_edge = float(_cfg.get("total_min_edge", 4.0))
     is_spread_dog = False
     is_ultra_deep_dog = False
-    spread_min_edge = 2.0
+    spread_min_edge = base_sp_min
     if sp_line_val is not None and sp_pick_val:
         mkt_m_val = -sp_line_val
         is_fav_pick = (mkt_m_val > 0 and sp_pick_val == "HOME_COVER") or (mkt_m_val < 0 and sp_pick_val == "AWAY_COVER")
@@ -332,10 +340,10 @@ def compute_cba_confidence(pred: Dict[str, Any], rec_ml_odds: Optional[float] = 
         anch_meta = (inj_obj or {}).get("market_anchor") or {}
         raw_m_val = anch_meta.get("raw_margin")
         if raw_m_val is not None and (float(raw_m_val) * mkt_m_val < 0) and abs(float(raw_m_val) - mkt_m_val) >= 4.0 and is_spread_dog:
-            spread_min_edge = 2.6
+            spread_min_edge = max(base_sp_min + 0.5, 3.0)
 
     is_spread_play = bool(light != "RED" and sp_pick_val and (not is_ultra_deep_dog) and sp_edge >= spread_min_edge)
-    is_total_play = bool(light != "RED" and pred.get("total_pick") and ou_edge >= 2.5)
+    is_total_play = bool(light != "RED" and pred.get("total_pick") and ou_edge >= total_min_edge)
 
     if is_ml_low_odds and not (is_spread_play or is_total_play):
         raw = min(raw, 62.0)
@@ -533,7 +541,8 @@ def predict_cba_game(
     manual_delta = round(max(-6.0, min(6.0, sum(float(x.get("margin_delta") or 0.0) for x in manual_items))), 2)
 
     total_delta = round(max(-8.0, min(8.0, fatigue["fatigue_delta"] + manual_delta)), 2)
-    total_pace_adj = round(-0.45 * (fatigue.get("home_penalty", 0.0) + fatigue.get("away_penalty", 0.0)), 2)
+    pace_scale = float(settings.get("total_pace_adj_scale", 0.0))
+    total_pace_adj = round(pace_scale * (-0.45 * (fatigue.get("home_penalty", 0.0) + fatigue.get("away_penalty", 0.0))), 2)
 
     odds_hist = get_odds_history(gid, before_utc=game.get("kickoff_utc"))
     odds_info = analyze_cba_odds_trend(odds_hist)
@@ -570,14 +579,14 @@ def predict_cba_game(
         sp_odds = odds_info.get("spread_home_odds") if proj["spread_pick"] == "HOME_COVER" else odds_info.get("spread_away_odds")
         if sp_odds and float(sp_odds) > 1.05:
             ev_sp = round((proj["spread_prob"] * float(sp_odds) - 1.0) * 100.0, 1)
-            if ev_sp >= 3.0 and (proj["spread_edge"] or 0.0) >= 2.0:
+            if ev_sp >= 3.0 and (proj["spread_edge"] or 0.0) >= float(settings.get("spread_min_edge", 2.5)):
                 sp_zh = f"{to_cn_team(h_ab)}{proj['spread_line']:+.1f}" if proj["spread_pick"] == "HOME_COVER" else f"{to_cn_team(a_ab)}{-proj['spread_line']:+.1f}"
                 ev_items.append({"market": "让分", "label": f"{sp_zh} @{float(sp_odds):.2f}", "ev_pct": ev_sp})
     if proj["total_pick"] and proj["total_prob"]:
         ou_odds = odds_info.get("over_odds") if proj["total_pick"] == "OVER" else odds_info.get("under_odds")
         if ou_odds and float(ou_odds) > 1.05:
             ev_ou = round((proj["total_prob"] * float(ou_odds) - 1.0) * 100.0, 1)
-            if ev_ou >= 3.0 and (proj["total_edge"] or 0.0) >= 2.5:
+            if ev_ou >= 3.0 and (proj["total_edge"] or 0.0) >= float(settings.get("total_min_edge", 4.0)):
                 ou_zh = f"大分(>{proj['total_line']})" if proj["total_pick"] == "OVER" else f"小分(<{proj['total_line']})"
                 ev_items.append({"market": "大小分", "label": f"{ou_zh} @{float(ou_odds):.2f}", "ev_pct": ev_ou})
     ev_items.sort(key=lambda x: x["ev_pct"], reverse=True)

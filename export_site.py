@@ -429,7 +429,7 @@ CBA_HTML = r"""<!DOCTYPE html>
 
     <div id="sec-games" class="sec active">
       <div class="box" style="padding:8px 11px;font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.6;">
-        <div><strong style="color:#e2e8f0;">📖 一眼看懂（CBA v1.6 去偏校准·40分钟赛制）：</strong><span style="color:#4ade80;font-weight:700;">🟢绿灯</span>=与 Kambi 盘口共识且走势平稳 ｜ <span style="color:#fbbf24;font-weight:700;">🟡黄灯</span>=待开盘或轻度分歧 ｜ <span style="color:#f87171;font-weight:700;">🔴红灯</span>=跳盘异动/看法打架(严防外援变阵，建议跳过)</div>
+        <div><strong style="color:#e2e8f0;">📖 一眼看懂（CBA v1.7 强锚定 Kambi·严控精选）：</strong><span style="color:#4ade80;font-weight:700;">🟢绿灯</span>=与 Kambi 盘口共识且走势平稳 ｜ <span style="color:#fbbf24;font-weight:700;">🟡黄灯</span>=待开盘或轻度分歧 ｜ <span style="color:#f87171;font-weight:700;">🔴红灯</span>=跳盘异动/看法打架(严防外援变阵，建议跳过)</div>
         <div><strong style="color:#fde047;">🟨 金黄亮框 = 核心主推位：</strong>优先看 <strong style="color:#7dd3fc;">① 💎让分精选</strong>（同向≥2.0分/反向受让≥2.6分，禁≥15分深盘受让）与 <strong style="color:#fb923c;">② 🔥大小分精选</strong>（≥2.5分）；<strong style="color:#f87171;">独赢 &lt; 1.35 蚊子肉严禁单买</strong>。另：CBA 联盟无官方伤病单，已启用临场跳盘熔断 + GPT 外援风控。</div>
       </div>
       <div class="bar" id="filterBar">
@@ -739,7 +739,7 @@ CBA_HTML = r"""<!DOCTYPE html>
       const nr = rs.non_red_summary;
       const auditBanner = `
         <div class="box" style="border-color:rgba(34,197,94,.45);background:linear-gradient(135deg,rgba(34,197,94,.08),rgba(20,27,41,.95));padding:10px 12px;font-size:12px;">
-          <div><strong style="color:#4ade80;">🔒 CBA 公开实盘公证期（${rs.audit_start_date || DATA.audit_start_date} ~ ${rs.audit_end_date || DATA.audit_end_date} · ${DATA.model_version || 'cba-v1.6'} 参数封冻 14 天）：</strong>${au ? `已公证 <strong>${au.total}</strong> 场（锁盘 ${au.locked_count}/${au.total}）· 让分 ${au.spread_total?`${au.spread_hits}/${au.spread_total}(${(au.spread_acc*100).toFixed(1)}%)`:'-'} · 大小 ${au.total_ou_count?`${au.total_ou_hits}/${au.total_ou_count}(${(au.total_ou_acc*100).toFixed(1)}%)`:'-'} · 独赢 ${au.ml_hits}/${au.total}(${(au.ml_acc*100).toFixed(1)}%)` : '<span style="color:#fde047;">将于明日 2026-12-11 正式启跑 v1.6 公证计数，期间严禁改动任何模型参数！</span>'}</div>
+          <div><strong style="color:#4ade80;">🔒 CBA 公开实盘公证期（${rs.audit_start_date || DATA.audit_start_date} ~ ${rs.audit_end_date || DATA.audit_end_date} · ${DATA.model_version || 'cba-v1.7'} 参数封冻 14 天）：</strong>${au ? `已公证 <strong>${au.total}</strong> 场（锁盘 ${au.locked_count}/${au.total}）· 让分 ${au.spread_total?`${au.spread_hits}/${au.spread_total}(${(au.spread_acc*100).toFixed(1)}%)`:'-'} · 大小 ${au.total_ou_count?`${au.total_ou_hits}/${au.total_ou_count}(${(au.total_ou_acc*100).toFixed(1)}%)`:'-'} · 独赢 ${au.ml_hits}/${au.total}(${(au.ml_acc*100).toFixed(1)}%)` : '<span style="color:#fde047;">v1.7 新公证期即将启跑（前序 v1.6 与内测期历史全账完整保留），期间严禁改动任何模型参数！</span>'}</div>
           ${btBeta ? `<div style="margin-top:4px;color:var(--muted);">🧪 内测调优期（12-07 ~ 12-10 历史明牌保留）：共 ${btBeta.total} 场 · 独赢 ${btBeta.ml_hits}/${btBeta.total}(${(btBeta.ml_acc*100).toFixed(1)}%)${btBeta.ml_profit!=null?` ${btBeta.ml_profit>=0?'+':''}${btBeta.ml_profit}元`:''} · 让分 ${btBeta.spread_total?`${btBeta.spread_hits}/${btBeta.spread_total}(${(btBeta.spread_acc*100).toFixed(1)}%)`:'-'}${btBeta.spread_profit!=null?` ${btBeta.spread_profit>=0?'+':''}${btBeta.spread_profit}元`:''} · 大小 ${btBeta.total_ou_count?`${btBeta.total_ou_hits}/${btBeta.total_ou_count}(${(btBeta.total_ou_acc*100).toFixed(1)}%)`:'-'}</div>` : ''}
         </div>`;
 
