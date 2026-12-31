@@ -116,16 +116,18 @@ def apply_market_anchor(
     total_pace_adj: float,
     odds_info: Dict[str, Any],
     settings: Dict[str, Any],
+    manual_delta: float = 0.0,
 ) -> tuple[float, float, Dict[str, Any]]:
-    """v1.7 强市场盘口分级贝叶斯锚定（适配 CBA 40分钟赛制总分区间 136~226）"""
+    """v1.8 强市场盘口分级贝叶斯锚定（去体能重复计入盘口，适配 CBA 40分钟赛制总分区间 136~226）"""
     raw_margin = round(base_margin + total_delta, 2)
     raw_total = round(max(136.0, min(226.0, base_total + total_pace_adj)), 2)
 
-    base_wm = float(settings.get("market_anchor_margin_weight", 0.72))
-    deep_wm = float(settings.get("deep_spread_anchor_weight", 0.78))
-    ultra_wm = float(settings.get("ultra_deep_spread_anchor_weight", 0.85))
+    base_wm = float(settings.get("market_anchor_margin_weight", 0.75))
+    deep_wm = float(settings.get("deep_spread_anchor_weight", 0.80))
+    ultra_wm = float(settings.get("ultra_deep_spread_anchor_weight", 0.86))
     w_t = float(settings.get("market_anchor_total_weight", 0.75))
-    d_scale = float(settings.get("market_anchor_delta_scale", 0.45))
+    d_scale = float(settings.get("market_anchor_delta_scale", 0.0))
+    m_scale = float(settings.get("manual_delta_anchor_scale", 0.50))
     use_blowout = bool(settings.get("blowout_total_adj_enabled", False))
 
     def _soft_cap(dev: float, threshold: float, tail_slope: float = 0.35) -> float:
@@ -142,7 +144,7 @@ def apply_market_anchor(
         mkt_margin = round(-float(odds_info["spread_home"]), 2)
         abs_mkt = abs(mkt_margin)
         used_wm = ultra_wm if abs_mkt >= 15.0 else (deep_wm if abs_mkt >= 10.0 else base_wm)
-        pre_margin = (1.0 - used_wm) * base_margin + used_wm * mkt_margin + d_scale * total_delta
+        pre_margin = (1.0 - used_wm) * base_margin + used_wm * mkt_margin + d_scale * (total_delta - manual_delta) + m_scale * manual_delta
         dev_m = _soft_cap(pre_margin - mkt_margin, threshold=5.5, tail_slope=0.35)
         final_margin = round(mkt_margin + dev_m, 2)
         applied_margin = True
@@ -548,7 +550,7 @@ def predict_cba_game(
     odds_info = analyze_cba_odds_trend(odds_hist)
 
     final_margin, final_total, anchor_info = apply_market_anchor(
-        base_margin, base_total, total_delta, total_pace_adj, odds_info, settings
+        base_margin, base_total, total_delta, total_pace_adj, odds_info, settings, manual_delta=manual_delta
     )
     final_h_pts = round(0.5 * (final_total + final_margin), 1)
     final_a_pts = round(0.5 * (final_total - final_margin), 1)

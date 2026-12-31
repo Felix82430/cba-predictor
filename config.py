@@ -23,12 +23,12 @@ FOOTBALL_SITE_URL = "https://felix82430.github.io/football-predictor/"
 NBA_SITE_URL = "https://felix82430.github.io/nba-predictor/"
 CBA_SITE_URL = "https://felix82430.github.io/cba-predictor/"
 
-# CBA 公开实盘公证期（v1.7 强锚定 Kambi 盘口+收紧精选门槛+修复总分下拉，2026-12-26 ~ 2027-01-08 封冻 14 天；前序 v1.6 与内测期历史全账保留）
-AUDIT_START_DATE = "2026-12-26"
-AUDIT_END_DATE = "2027-01-08"
+# CBA 公开实盘公证期（v1.8 同步消除体能重复叠加并强锚定 Kambi 0.75，2026-12-31 ~ 2027-01-13 封冻 14 天；前序历史全账保留）
+AUDIT_START_DATE = "2026-12-31"
+AUDIT_END_DATE = "2027-01-13"
 
 # 模型版本号
-MODEL_VERSION = "cba-v1.7"
+MODEL_VERSION = "cba-v1.8"
 
 # 默认系统设置（参数将由本赛季 CBA 真实赛果无作弊滚动回测校准封板）
 DEFAULT_SETTINGS: Dict[str, Any] = {
@@ -44,18 +44,19 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "b2b_away_penalty": 2.2,        # 客场密集赛程/背靠背体能扣分
     "b2b_home_penalty": 1.2,        # 主场密集赛程体能扣分
     "altitude_penalty": 1.4,        # 客队做客乌鲁木齐魔鬼主场/超远跨区额外扣分
-    # v1.7 强市场锚定与严控精选风控参数（经 60 场公证期实盘与 76 场全量消融验证：让分MAE 9.33→9.15, 精选 40%→57.1%）
+    # v1.8 消除体能重复计入盘口 + 强锚定 Kambi 0.75（82场实盘消融: 全量 48.8%→51.2%, MAE 9.18→9.05）
     "margin_debias_scale": 1.22,              # 消除 CBA 岭回归 L2 压缩偏置
     "recent_total_drift_weight": 0.50,        # 近 14 天 CBA 联盟环境总分漂移自适应系数
-    "market_anchor_margin_weight": 0.72,      # v1.7 普通盘强锚定 Kambi 让分（市场MAE 8.97 << 裸模型 10.22）
-    "deep_spread_anchor_weight": 0.78,        # 中深盘 (10~15分) 提高市场锚定权重
-    "ultra_deep_spread_anchor_weight": 0.85,  # 超大深盘 (>=15分) 强锚定防正则假受让
-    "market_anchor_total_weight": 0.75,       # v1.7 提高总分市场锚定权重（MAE 13.11→13.03）
-    "market_anchor_delta_scale": 0.45,        # v1.7 收紧体能/旅途增量折算防叠加偏离盘口
-    "total_pace_adj_scale": 0.0,              # v1.7 关闭重复总分下拉
-    "blowout_total_adj_enabled": False,       # v1.7 关闭垃圾时间额外下拉
-    "spread_min_edge": 2.5,                   # v1.7 抬高让分精选门槛 (2.0→2.5)
-    "total_min_edge": 4.0,                    # v1.7 抬高大小分精选门槛 (2.5→4.0)
+    "market_anchor_margin_weight": 0.75,      # v1.8 普通盘强锚定 Kambi 让分
+    "deep_spread_anchor_weight": 0.80,        # 中深盘 (10~15分) 提高市场锚定权重
+    "ultra_deep_spread_anchor_weight": 0.86,  # 超大深盘 (>=15分) 强锚定防正则假受让
+    "market_anchor_total_weight": 0.75,       # 总分市场锚定权重
+    "market_anchor_delta_scale": 0.0,         # v1.8 Kambi 盘口已定价密集赛程/旅途，禁止重复叠加
+    "manual_delta_anchor_scale": 0.50,        # 仅保留人工突发未定价情报 50% 权重
+    "total_pace_adj_scale": 0.0,              # 关闭重复总分下拉
+    "blowout_total_adj_enabled": False,       # 关闭垃圾时间额外下拉
+    "spread_min_edge": 2.5,                   # 让分精选门槛
+    "total_min_edge": 4.0,                    # 大小分精选门槛
     "ml_min_value_odds": 1.35,
     # 自动推送开关
     "auto_push_enabled": True,
